@@ -10,6 +10,12 @@ exists in both Google Sheets and Excel 365 with the same syntax, so
 the entry can name both sheets honestly. The example is deliberately
 tiny: Food appears twice so the aggregation is visible, and the
 result rows are alphabetical because SORT orders the categories.
+IFERROR turns the no-categories case (FILTER finds nothing) into a
+plain "No data" instead of #CALC! in Excel or #N/A in Sheets. The
+checklist names the traps that survive that guard: rows past the
+range, text amounts SUMIF silently ignores, blank categories whose
+amount is dropped, trailing-space names, SUMIF wildcards in a name,
+a blocked spill, and semicolon-separator locales.
 """
 
 import os
@@ -17,9 +23,9 @@ import os
 ENTRY_LINES = [
     "Totals by category in one cell (Google Sheets / Excel 365)",
     "Paste in D2, with D:E clear below:",
-    '=LET(u,SORT(UNIQUE(FILTER(A2:A1001,A2:A1001<>""))),'
-    "HSTACK(u,MAP(u,LAMBDA(x,SUMIF(A2:A1001,x,B2:B1001)))))",
-    "Example A:B in, D:E out:",
+    '=IFERROR(LET(u,SORT(UNIQUE(FILTER(A2:A1001,A2:A1001<>""))),'
+    'HSTACK(u,MAP(u,LAMBDA(x,SUMIF(A2:A1001,x,B2:B1001))))),"No data")',
+    "Example: A Category | B Amount -> D:E",
     "Food | 12",
     "Travel | 30",
     "Food | 8",
@@ -28,13 +34,19 @@ ENTRY_LINES = [
     "Books | 5",
     "Food | 20",
     "Travel | 30",
-    "Use when: a long Category|Amount list needs totals per category.",
-    "One paste replaces a pivot table and a SUMIF per category.",
+    "Use when: a long Category|Amount list (expenses, sales by rep) "
+    "needs per-category totals. One paste replaces a pivot table, a "
+    "SUMIF per category, sorting and refreshing as rows change.",
     "Check:",
-    "- Ranges: keep A and B the same rows, starting under the header.",
-    '- Text numbers: "12" as text in B is ignored by SUMIF.',
-    "- Blank A drops that row; blank B adds 0.",
-    "- Blocked spill: clear D:E below the formula.",
+    "- Ranges: keep A/B the same rows, under the header; past row "
+    "1001 is missed, so extend both together.",
+    '- Text numbers: "12" as text in B is ignored by SUMIF, so make '
+    "B real numbers. Blank B adds 0; blank A drops that row and its "
+    "amount.",
+    '- Names must match: "Food " (trailing space) totals separately; '
+    "* or ? in a name acts as a SUMIF wildcard.",
+    "- Blocked spill (#SPILL! Excel, #REF! Sheets): clear D:E. "
+    "Semicolon locales: swap commas for semicolons.",
 ]
 
 OUTPUT_PATH = "/output/entry.txt"
@@ -43,7 +55,7 @@ MAX_CHARS = 1000
 
 REQUIRED_PARTS = [
     "Google Sheets / Excel 365",
-    "=LET(u,SORT(UNIQUE(FILTER(",
+    "=IFERROR(LET(u,SORT(UNIQUE(FILTER(",
     "HSTACK(u,MAP(u,LAMBDA(x,SUMIF(",
     "Result:",
     "Books | 5",
@@ -51,6 +63,10 @@ REQUIRED_PARTS = [
     "Travel | 30",
     "Use when:",
     "Check:",
+    "trailing space",
+    "wildcard",
+    "#SPILL!",
+    "Semicolon locales",
 ]
 
 
